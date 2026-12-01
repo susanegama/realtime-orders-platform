@@ -131,14 +131,14 @@ CREATE TABLE orders (
             'cancelled'
         )),
     CONSTRAINT chk_orders_amounts
-        CHECK (subtotal >= 0 AND delivery_fee >= 0 AND total >= 0)
+        CHECK (total = subtotal + delivery_fee)
 );
 
 CREATE TABLE deliveries (
     delivery_id  bigint GENERATED ALWAYS AS IDENTITY,
     order_id     bigint      NOT NULL,
-    driver_id    bigint      NOT NULL,
-    status       text        NOT NULL DEFAULT 'assigned',
+    driver_id    bigint     NULL,
+    status       text        NOT NULL DEFAULT 'pending',
     assigned_at  timestamptz,
     picked_up_at timestamptz,
     delivered_at timestamptz,
@@ -151,7 +151,7 @@ CREATE TABLE deliveries (
     CONSTRAINT fk_deliveries_driver_id
         FOREIGN KEY (driver_id) REFERENCES drivers (driver_id),
     CONSTRAINT chk_deliveries_status
-        CHECK (status IN ('assigned', 'picked_up', 'delivered', 'cancelled'))
+        CHECK (status IN ('assigned', 'picked_up', 'delivered', 'cancelled','pending'))
 );
 
 CREATE TABLE order_items (
