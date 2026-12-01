@@ -20,13 +20,22 @@ The constraints are fixed. Spend stays at zero. The laptop has 8 GB of RAM and c
 
 Run on the AWS free plan with two `m7i-flex.large` instances. `ingest` holds Postgres, Kafka, Schema Registry, and Debezium. `process` holds Flink, Spark, and Trino or Airflow, one engine at a time. S3 is the lakehouse.
 
+**Status:** Accepted
+**Date:** 2026-11-30
+
 ## Consequences
 
-The public IP changes on every Stop/Start. The SSH rule follows the current home IP, so it has to be updated when that address changes. The instance has no swap. The IAM user has `AdministratorAccess`, which is acceptable for this study and too broad for production. The environment runs Ubuntu 26.04.
+| Consequence | Mitigation |
+|---|---|
+| The EC2 public IP changes on every Stop/Start. | Update `HostName` in `~/.ssh/config` after each Start. In production: Elastic IP, DNS, or SSM Session Manager. |
+| The home IP may change, which breaks the SSH rule. | Use the config "MyIP" in security group rules |
+| The instance has no swap. | create a 4G swap before launch Kafka |
+| The IAM user has `AdministratorAccess`. | acceptable for study |
+| The host runs Ubuntu 26.04. | the OS does not overwhelms the EC2|
 
 ## Cost
 
-This is the study budget, paid with free-plan credit and no out-of-pocket spend. A budget alert is set at 0.01 cents of a dollar (US$ 0.0001).
+This is the study budget, paid with free-plan credit and no out-of-pocket spend. A budget alert is set at 20 dollars (US$ 20).
 
 - Two `m7i-flex.large` at about US$ 0.10 per hour, roughly 55 hours each: about US$ 11.
 - Two 30 GB gp3 volumes: about US$ 5 per month.
