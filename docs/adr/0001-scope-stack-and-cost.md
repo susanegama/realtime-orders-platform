@@ -20,10 +20,18 @@ The constraints are fixed. Spend stays at zero. The laptop has 8 GB of RAM and c
 
 Run on the AWS free plan with two `m7i-flex.large` instances. `ingest` holds Postgres, Kafka, Schema Registry, and Debezium. `process` holds Flink, Spark, and Trino or Airflow, one engine at a time. S3 is the lakehouse.
 
+**Status:** Accepted
+**Date:** 2026-11-30
+
 ## Consequences
 
-1) The public IP changes on every Stop/Start. 
-2) The SSH rule follows the current home IP, so it has to be updated when that address changes. The instance has no swap. 
+| Consequence | Mitigation |
+|---|---|
+| The EC2 public IP changes on every Stop/Start. | Update `HostName` in `~/.ssh/config` after each Start. In production: Elastic IP, DNS, or SSM Session Manager. |
+| The home IP may change, which breaks the SSH rule. | Use the config "MyIP" in security group rules |
+| The instance has no swap. | create a 4G swap before launch Kafka |
+| The IAM user has `AdministratorAccess`. | acceptable for study |
+| The host runs Ubuntu 26.04. | the OS does not overwhelms the EC2|
 
 ## Cost
 
