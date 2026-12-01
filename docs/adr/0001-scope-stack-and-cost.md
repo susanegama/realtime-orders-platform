@@ -22,11 +22,12 @@ Run on the AWS free plan with two `m7i-flex.large` instances. `ingest` holds Pos
 
 ## Consequences
 
-The public IP changes on every Stop/Start. The SSH rule follows the current home IP, so it has to be updated when that address changes. The instance has no swap. The IAM user has `AdministratorAccess`, which is acceptable for this study and too broad for production. The environment runs Ubuntu 26.04.
+1) The public IP changes on every Stop/Start. 
+2) The SSH rule follows the current home IP, so it has to be updated when that address changes. The instance has no swap. 
 
 ## Cost
 
-This is the study budget, paid with free-plan credit and no out-of-pocket spend. A budget alert is set at 0.01 cents of a dollar (US$ 0.0001).
+This is the study budget, paid with free-plan credit and no out-of-pocket spend. A budget alert is set at 20 dollars (US$ 20).
 
 - Two `m7i-flex.large` at about US$ 0.10 per hour, roughly 55 hours each: about US$ 11.
 - Two 30 GB gp3 volumes: about US$ 5 per month.
