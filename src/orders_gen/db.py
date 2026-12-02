@@ -173,12 +173,15 @@ ORDER BY o.order_id
 
 
 def connect() -> psycopg.Connection:
-    """Connect using POSTGRES_USER and POSTGRES_PASSWORD from the environment."""
+    """Connect using POSTGRES_USER and POSTGRES_PASSWORD from the environment.
+
+    The database name comes from POSTGRES_DB and defaults to ``orders``.
+    """
     load_dotenv(find_dotenv(usecwd=True))
     return psycopg.connect(
         host="localhost",
         port=5432,
-        dbname="orders",
+        dbname=os.environ.get("POSTGRES_DB", "orders"),
         user=os.environ["POSTGRES_USER"],
         password=os.environ["POSTGRES_PASSWORD"],
         autocommit=True,
