@@ -117,7 +117,7 @@ def test_seed_and_short_simulate(conn):
     simulate(
         conn,
         orders_per_minute=60,
-        duration_seconds=12,
+        duration_seconds=120,
         seed=42,
     )
 
