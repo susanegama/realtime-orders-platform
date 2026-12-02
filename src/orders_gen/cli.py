@@ -42,6 +42,7 @@ def main(argv: list[str] | None = None) -> int:
                 orders_per_minute=args.orders_per_minute,
                 duration_seconds=args.duration_seconds,
                 seed=args.seed,
+                realtime=args.realtime,
             )
     finally:
         conn.close()
@@ -64,11 +65,16 @@ def _parser() -> argparse.ArgumentParser:
 
     simulate_cmd = commands.add_parser(
         "simulate",
-        help="create orders and advance each open order one step per simulated second",
+        help="create orders and move each one through its lifecycle, tick by tick",
     )
     simulate_cmd.add_argument("--orders-per-minute", type=_non_negative, default=30)
     simulate_cmd.add_argument("--duration-seconds", type=_non_negative, default=120)
     simulate_cmd.add_argument("--seed", type=int, default=42)
+    simulate_cmd.add_argument(
+        "--realtime",
+        action="store_true",
+        help="make each tick last one wall-clock second (Ctrl+C stops cleanly)",
+    )
     return parser
 
 

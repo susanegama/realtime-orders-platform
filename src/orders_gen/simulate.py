@@ -1,12 +1,18 @@
-"""Advance simulated time: new orders, then one step for each open order.
+"""Advance time in ticks: new orders, then a step for each order that is due.
 
-A tick is one simulated second. The loop does not sleep.
+Each order waits a random number of ticks in every status (see
+``lifecycle.DWELL_TICKS``) before it moves on. By default the loop does not
+sleep, which is useful for tests and quick backfills. With ``realtime=True``
+each tick lasts one wall-clock second, so ``now()`` timestamps spread out and
+the database produces a steady stream of changes for CDC.
 """
 
 from __future__ import annotations
 
 import logging
 import random
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from fractions import Fraction
 
@@ -22,13 +28,17 @@ from orders_gen.db import (
     load_products_by_store,
 )
 from orders_gen.lifecycle import (
+    DWELL_TICKS,
     DeliveryState,
     cancellation_status,
+    dwell_ticks,
     next_target,
     plan_transition,
 )
 
 logger = logging.getLogger(__name__)
+
+DWELL_STATUSES = frozenset(DWELL_TICKS)
 
 
 @dataclass
@@ -39,6 +49,24 @@ class TrackedOrder:
     delivery_status: str | None
     driver_id: int | None
     cancel_at: str | None
+    next_tick: int = 0
+
+
+def pace(
+    start: float,
+    tick: int,
+    *,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+) -> None:
+    """Sleep until ``start + tick + 1`` seconds on ``clock``.
+
+    Aiming at an absolute deadline, rather than sleeping one second after the
+    work, keeps ticks from drifting when a tick's database work is slow.
+    """
+    remaining = start + tick + 1 - clock()
+    if remaining > 0:
+        sleep(remaining)
 
 
 def simulate(
@@ -47,6 +75,7 @@ def simulate(
     orders_per_minute: int,
     duration_seconds: int,
     seed: int,
+    realtime: bool = False,
 ) -> None:
     if orders_per_minute < 0 or duration_seconds < 0:
         raise ValueError("orders_per_minute and duration_seconds must be >= 0")
@@ -73,17 +102,28 @@ def simulate(
     bucket = Fraction(0)
     created = 0
 
-    for _ in range(duration_seconds):
-        _advance_all(conn, rng, tracked, available)
-        bucket += rate
-        while bucket >= 1:
-            bucket -= 1
-            if _create_order(conn, rng, customers, products_by_store, store_ids, tracked):
-                created += 1
+    start = time.monotonic()
+    ticks_run = 0
+    try:
+        for tick in range(duration_seconds):
+            _advance_all(conn, rng, tracked, available, tick)
+            bucket += rate
+            while bucket >= 1:
+                bucket -= 1
+                if _create_order(
+                    conn, rng, customers, products_by_store, store_ids, tracked, tick
+                ):
+                    created += 1
+            ticks_run = tick + 1
+            if realtime:
+                pace(start, tick)
+    except KeyboardInterrupt:
+        logger.info("interrupted by user")
 
     logger.info(
-        "simulated %s seconds, created %s orders, %s drivers still available",
-        duration_seconds,
+        "ran %s ticks (%s), created %s orders, %s drivers still available",
+        ticks_run,
+        "realtime" if realtime else "fast",
         created,
         len(available),
     )
@@ -96,6 +136,7 @@ def _create_order(
     products_by_store,
     store_ids: tuple[int, ...],
     tracked: list[TrackedOrder],
+    tick: int,
 ) -> bool:
     customer = rng.choice(customers)
     store_id = rng.choice(store_ids)
@@ -117,6 +158,7 @@ def _create_order(
             delivery_status=None,
             driver_id=None,
             cancel_at=draft.cancel_at,
+            next_tick=tick + dwell_ticks(rng, draft.status),
         )
     )
     return True
@@ -127,8 +169,11 @@ def _advance_all(
     rng: random.Random,
     tracked: list[TrackedOrder],
     available: list[int],
+    tick: int,
 ) -> None:
     for order in list(tracked):
+        if tick < order.next_tick:
+            continue
         target = next_target(order.status, order.cancel_at)
         if target is None:
             continue
@@ -177,3 +222,5 @@ def _advance_all(
         if plan.release_driver and order.driver_id is not None:
             available.append(order.driver_id)
             order.driver_id = None
+        if order.status in DWELL_STATUSES:
+            order.next_tick = tick + dwell_ticks(rng, order.status)

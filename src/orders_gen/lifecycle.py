@@ -22,6 +22,17 @@ TRANSITIONS: dict[str, str] = {
 CANCEL_RATE_PERCENT = 5
 _CANCEL_BEFORE = "out_for_delivery"
 
+# How many ticks an order stays in each status before its next step,
+# as an inclusive (min, max) range. One tick is one second in --realtime
+# mode, so a full order takes roughly 15 to 45 seconds.
+DWELL_TICKS: dict[str, tuple[int, int]] = {
+    "placed": (2, 5),
+    "confirmed": (1, 3),
+    "preparing": (5, 15),
+    "ready": (2, 6),
+    "out_for_delivery": (5, 15),
+}
+
 
 def status_chain() -> tuple[str, ...]:
     """Return the forward path, including the final status."""
@@ -61,6 +72,17 @@ def next_target(current: str, cancel_at: str | None) -> str | None:
     if cancel_at is not None and current == cancel_at:
         return "cancelled"
     return TRANSITIONS[current]
+
+
+def dwell_ticks(rng: random.Random, status: str) -> int:
+    """Ticks to wait in ``status`` before the next step.
+
+    Terminal statuses have no next step, so asking for them raises ValueError.
+    """
+    if status not in DWELL_TICKS:
+        raise ValueError(f"no dwell time for status {status!r}")
+    low, high = DWELL_TICKS[status]
+    return rng.randint(low, high)
 
 
 def cancellation_status(
