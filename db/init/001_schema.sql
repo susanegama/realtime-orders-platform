@@ -131,6 +131,8 @@ CREATE TABLE orders (
             'cancelled'
         )),
     CONSTRAINT chk_orders_amounts
+        CHECK (subtotal >= 0 AND delivery_fee >= 0 AND total >= 0),
+    CONSTRAINT chk_orders_total
         CHECK (total = subtotal + delivery_fee)
 );
 
