@@ -132,8 +132,8 @@ CREATE TABLE orders (
         )),
     CONSTRAINT chk_orders_amounts
         CHECK (total = subtotal + delivery_fee),
-	CONSTRAINT chk_orders_nonnegative_amounts
-    CHECK (subtotal >= 0 AND delivery_fee >= 0 AND total >= 0)
+    CONSTRAINT chk_orders_nonnegative_amounts
+        CHECK (subtotal >= 0 AND delivery_fee >= 0 AND total >= 0)
 );
 
 CREATE TABLE deliveries (
